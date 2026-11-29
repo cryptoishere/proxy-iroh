@@ -23,15 +23,26 @@ is external evidence, not cryptography.
    TLS-protected and cert-pinned through the tunnel; the server's reward is
    conditional on the hub receiving it.
 
-## The tunnel-only constraint
+### Consequence: the attestation is itself a tunnel
 
-The client must not interact directly with the hub while the VPN is active. The
-only permitted channel for bandwidth attestation is through the VPN tunnel to the
-hub's HTTPS API. The client reaches it by `CONNECT hub.example.com:443` through
-its own SOCKS5 listener. The server sees only opaque TLS bytes to an ordinary
-hostname. The client pins the hub's certificate (or validates it against a CA the
-server does not control), so a `CONNECT` redirection to a server-owned endpoint
-fails the TLS handshake.
+A client that has just finished a data session `S_data` must POST its
+`ClientAttestation` to `hub.example.com:443` *through the VPN*. That POST travels
+over a **second** tunnel `S_carrier` — a normal SOCKS5 CONNECT to the hub's API
+host, opened by the same client immediately after `S_data` closes. The server
+therefore sees **two** sessions per attested data session:
+
+| Session  | Direction of useful work                         | Attested by client? |
+|----------|--------------------------------------------------|---------------------|
+| `S_data` | actual user traffic                              | yes — `A(S_data)`   |
+| `S_carrier` | opaque TLS to `hub.example.com:443`, delivering `A(S_data)` | **never** |
+
+From the server's point of view, `S_carrier` is indistinguishable from any other
+short-lived data session. It cannot know which of its sessions are carriers, and
+the design *requires* that it cannot — otherwise the hub's control plane would
+leak into the untrusted server.
+
+The hub, by contrast, learns about carriers from `A(S_data)`. See
+[Carrier sessions](#carrier-sessions-attestation-delivery-tunnels).
 
 ## Three signed artifacts per session
 
@@ -41,7 +52,92 @@ fails the TLS handshake.
 | `ServerReport` | server (Iroh `EndpointId`) | hub | `proxy/svc/0`, at relay teardown |
 | `ClientAttestation` | client (`derive_client(M, addr)`) | hub | HTTPS through the tunnel |
 
-The hub credits only when it holds all three for the same `session_id`.
+The hub credits a **data session** when it holds all three for the same
+`session_id`.
+
+`ClientAttestation` additionally carries `carried_via: Option<SessionId>`. When a
+client delivered this attestation through a tunnel (the normal case — the hub's
+API is reached via `CONNECT` through the client's own SOCKS5 listener), it sets
+`carried_via = Some(S_carrier)` to name the tunnel that delivered it. `None` is
+reserved for hub-side / test attestations that bypass the VPN. See
+[Carrier sessions](#carrier-sessions-attestation-delivery-tunnels).
+
+## Carrier sessions (attestation delivery tunnels)
+
+A *carrier* is a session whose purpose was to deliver a `ClientAttestation` for
+some other session. It is opened by the client, paid for by the client, and
+relayed by the server exactly like any other data session. Its distinguishing
+feature is that **no client attestation for the carrier itself will ever arrive**
+— the client's attention has already moved on to the next session.
+
+### Why the hub cannot infer carriers from `ServerReport`
+
+For a short window, all of these look identical to the server:
+
+| Traffic | Typical bytes | Typical duration | Is a carrier? |
+|---|---|---|---|
+| Small user fetch | 2–10 KiB | 0.3–1 s | no |
+| Health probe | ~800 B | ~0.3 s | no |
+| Attestation delivery tunnel | 2–4 KiB | 0.3–1 s | **yes** |
+
+`ServerReport` has no field that distinguishes them. The only party that knows
+is the client.
+
+### Hub-side handling
+
+The hub learns carrier status **only** from the signed `ClientAttestation`,
+never from the server. The handling is designed so that mis-declaring a carrier
+cannot inflate credit:
+
+1. On `record_client_attestation(A(S_data))`, if `A.carried_via = Some(S_carrier)`,
+   the hub marks `S_carrier.carrier_for = Some(S_data)` under its own lock. This
+   flag is **hub-internal**; it is never sent to the server.
+2. `S_carrier` is settled by `settle_carrier`, which:
+   - caps credited bytes at **64 KiB per direction** — an attestation is a few
+     KiB of TLS, not a gigabyte of user data;
+   - rejects carrier claims from sessions older than **30 s** (a carrier is
+     milliseconds-long; age is the anti-retroactivity check);
+   - rejects carrier claims whose server-reported size already exceeds the
+     cap (the server cannot inflate a session and then have the client
+     retroactively declare it a carrier);
+   - still clamps against the escrow ceiling, so no path exceeds the
+     client-approved reservation.
+3. If `S_carrier`'s `ServerReport` arrives *before* the client attestation
+   (rare but possible when the carrier closes faster than the POST completes),
+   the hub leaves it pending until the attestation marks it. If the attestation
+   never arrives, `S_carrier` falls into the standard orphan-GC window and is
+   refunded; no credit is issued.
+
+### What the server earns on a carrier
+
+The server **does** earn on carriers — the hub pays for the relay bandwidth,
+capped at 64 KiB. That is intentional: the server has no other way to be
+compensated for relaying control-plane traffic, and a server that dropped
+carrier tunnels would break attestation delivery (see the tunnel-only
+constraint above). The cap ensures the reward reflects the actual payload.
+
+### What this does not defend against
+
+A client that opens a **large** data session and then falsely declares it a
+carrier of some other session pays ~64 KiB of credit instead of the full bytes.
+Mitigations:
+
+- **Age check** (30 s) — a genuine carrier is short-lived.
+- **Size check** — the carrier cannot already have a >64 KiB server report
+  when marked.
+- **Post-hoc audit** — every `settle_carrier` where the server report exceeded
+  the cap is logged with `carrier session exceeded cap`. Correlate with client
+  address to detect repeat offenders.
+- **Server-side loss** — the colluding server that relays the falsely-declared
+  carrier session earns the cap, not the true bytes, so the server has no
+  incentive to participate unless it is also the target of the credit.
+
+This is a lower-stakes analogue of the general "collusion" limit: a single
+client can under-pay its own server, but cannot divert credit to a different
+server, and the hub can detect the pattern from logs. It is cheaper to attack
+than the `min(server, client)` premise because it needs only one party — so the
+caps are sized to make the payoff negligible (a few thousand smartoshi, less
+than the audit-log noise floor).
 
 ## Why the tunnel-only transport does not weaken the design
 
@@ -53,6 +149,7 @@ The server physically handles the client's TCP connection to the hub — it does
 | MITM the TLS to read or modify the attestation | Client pins the hub's cert; handshake fails. |
 | Redirect `CONNECT` to its own HTTPS server | Same — cert mismatch. |
 | Serve a cached `200 OK` from a prior attestation | The client's HMAC covers the new `nonce` and `at`. A replayed reply has the wrong nonce; the client detects and retries. |
+| Spoof a `carried_via` claim on a large session to shrink its cost | The hub caps carrier credit at 64 KiB, rejects claims older than 30 s, and rejects claims against already-large sessions. The attempt is logged; at 64 KiB the reward recovered from the attack is negligible next to the audit trail it leaves. |
 | Drop the `CONNECT` entirely | Client sees failure. `ServerReport` files without a matching attestation. Hub credits zero. The server's only way to be paid is to forward. |
 
 Dropping the client's `CONNECT` is economically self-defeating. That is the
@@ -83,6 +180,10 @@ Price per data download (receiving): 0.00000001 STH
 1 byte of data received = download price
 
 Hub commission (deducted from the total server reward): 60%
+
+Commission is *not* minted to anyone — it is the gap between `credited_units`
+(moved out of escrow by `settle_reserved`) and `server_reward_units` (minted
+into the server's wallet). The commission is therefore deflationary: `credited − reward` STH cease to exist on every settled session.
 
 ## Credit formula
 
