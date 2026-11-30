@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.4] — 2026-11-30
+
+### Removed
+
+- **Mid-stream `ATT 1` bandwidth checkpoints.** Every 1 MiB of new bytes
+  the client opened a full carrier tunnel through the proxy to POST an
+  intermediate attestation. Each checkpoint cost ~4.5 KB of relayed
+  traffic and ~2 000 units of server reward, and could not release
+  escrow — settlement requires the server report, which only arrives
+  at tunnel close. A 10 MB download was producing nine carrier tunnels
+  for one session.
+
+  Attestation is now sent exactly once per session, at close. One
+  session → one carrier → one capped settlement. Eliminates the
+  duplicate/out-of-order `carried_via` storm that could leave a
+  data session rejected with `IngressDiscrepancy` while several
+  carrier tunnels were paid.
+
 ## [0.7.3] - 2026-11-29
 
 - Client-side attestation carrier via tunnel
@@ -208,7 +226,8 @@ This is the initial release of `proxy-iroh`, building upon the foundation of the
 - **Port allowlist and SSRF guard close two significant abuse vectors:** using the exit node as a jump host for mail relay, credential stuffing, RDP/VNC/SMB lateral movement, and database scanning; and reaching internal infrastructure or cloud metadata via SSRF. Default-deny on both.
 - **Out of scope (future work):** DNS exfiltration via the DoT resolver. Intended for `lib::dns`; noted in `README.md` under *Security Model → Out of scope*.
 
-[Unreleased]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.3...HEAD
+[Unreleased]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.4...HEAD
+[0.7.4]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.0...v0.7.1
