@@ -101,7 +101,7 @@ When a client requests a UDP association (e.g., for WebTransport), it sends a V2
 | `TARGET_ENDPOINT_X1_CENTRAL_HUB_13` | Conditional | cfe9d0de0e7c81e3c183dd3aec1927503e80f9b3509793a20ec220ae182f30d3 | Hub Iroh `EndpointId`. Required when `SOCKS5_SIGNATURE_AUTH=true`. |
 | `ENDPOINT_BIND_ADDRESS_CENTRAL_HUB` | No | `0.0.0.0:44445` | Bind address for the hub-facing Iroh endpoint. |
 
-**Listen Address:** The server binds to `0.0.0.0:1082` by default.
+**Listen Address:** The server binds to `127.0.0.1:1082` by default.
 
 ### Running the Server
 ```bash

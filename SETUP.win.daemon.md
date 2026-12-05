@@ -299,7 +299,7 @@ sc.exe qc proxy-iroh
 
 ### Service is running but no client traffic passes
 
-The client-facing listener binds `0.0.0.0:1082` from `LISTEN_ADDR`. If the service account cannot bind (port in use, permission denied), `server_app.log` shows `SOCKS5 proxy listening on ...` missing. Check:
+The client-facing listener binds `127.0.0.1:1082` from `LISTEN_ADDR`. If the service account cannot bind (port in use, permission denied), `server_app.log` shows `SOCKS5 proxy listening on ...` missing. Check:
 
 ```powershell
 netstat -ano | findstr :1082

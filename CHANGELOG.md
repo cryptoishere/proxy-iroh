@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.5] — 2026-12-3
+
+- **`clock_health()`, `unix_timestamp_raw()`, `unix_timestamp_millis()`** —
+observability and escape hatches for the above: poll anomalies from
+`/health`, opt into `Result`-style clock checks only where required,
+and get millisecond precision with the same rails.
+
+- sig auth default falsy to truthy on unwrap
+- bind to `loopback` address server socket listener
+
 ## [0.7.4] — 2026-11-30
 
 ### Removed
@@ -226,7 +236,8 @@ This is the initial release of `proxy-iroh`, building upon the foundation of the
 - **Port allowlist and SSRF guard close two significant abuse vectors:** using the exit node as a jump host for mail relay, credential stuffing, RDP/VNC/SMB lateral movement, and database scanning; and reaching internal infrastructure or cloud metadata via SSRF. Default-deny on both.
 - **Out of scope (future work):** DNS exfiltration via the DoT resolver. Intended for `lib::dns`; noted in `README.md` under *Security Model → Out of scope*.
 
-[Unreleased]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.4...HEAD
+[Unreleased]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.5...HEAD
+[0.7.5]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.1...v0.7.2
