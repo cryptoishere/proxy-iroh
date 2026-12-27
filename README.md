@@ -13,6 +13,7 @@ An authenticated, high-performance SOCKS5 and UDP proxy server powered by Iroh, 
 - **V2 CONNECT-UDP Support** — accepts custom `S5T2` framing to tunnel raw UDP datagrams.
 - **Datagram Reassembly** — intelligently reassembles fragmented UDP packets (up to 900-byte chunks) to support WebTransport, HTTP/3, and QUIC handshakes.
 - **Encrypted QUIC Transport** — ChaCha20-Poly1305 encryption for all client-server communication, keyed via HMAC-SHA256.
+- **Post-Quantum Transport Security** — requires TLS 1.3 with `X25519MLKEM768` hybrid key exchange across the proxy network; classical-only fallback and TLS 1.2 are rejected. See [SECURITY.md — Transport security](SECURITY.md#transport-security--strict-post-quantum-hybrid-tls).
 - **P2P & Relay Fallback** — attempts direct NAT traversal with the client when possible, falling back to an Iroh relay only when necessary.
 - **Server-Side Port Allowlist** — default-deny egress on the server. Only the ports named in `SOCKS5_ALLOWED_PORTS` may be reached; SMTP, IMAP, POP3, RDP, MySQL, PostgreSQL, Redis, MongoDB, Elasticsearch, VNC, SMB, LDAP, and everything else are blocked by default.
 - **Server-Side IP Policy (SSRF guard)** — blocks loopback, RFC 1918, link-local, CGNAT, IPv6 ULA, and IPv6 link-local destinations after DNS resolution, protecting internal infrastructure and cloud metadata endpoints from being reached via the tunnel.

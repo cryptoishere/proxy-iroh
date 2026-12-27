@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.8] — 2026-12-27
+
+### Security
+
+- Added TLS 1.3 post-quantum hybrid key exchange support across the
+  client, server, and relay components.
+- Standardized the required hybrid key exchange on
+  `X25519MLKEM768` (X25519 + ML-KEM-768).
+- Enforced strict TLS transport policy: TLS 1.3 is required and
+  TLS 1.2 is disabled.
+- Disabled classical-only key exchange fallback. Connections that
+  cannot negotiate the required hybrid group are rejected.
+- Applied the strict policy across the proxy network rather than
+  limiting it to the public-facing server endpoint.
+
 ## [0.7.7] — 2026-12-10
 
 - Increase in UDP counter on both sides during transmission
@@ -244,7 +259,8 @@ This is the initial release of `proxy-iroh`, building upon the foundation of the
 - **Port allowlist and SSRF guard close two significant abuse vectors:** using the exit node as a jump host for mail relay, credential stuffing, RDP/VNC/SMB lateral movement, and database scanning; and reaching internal infrastructure or cloud metadata via SSRF. Default-deny on both.
 - **Out of scope (future work):** DNS exfiltration via the DoT resolver. Intended for `lib::dns`; noted in `README.md` under *Security Model → Out of scope*.
 
-[Unreleased]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.7...HEAD
+[Unreleased]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.8...HEAD
+[0.7.8]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.7...v0.7.8
 [0.7.7]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.6...v0.7.7
 [0.7.6]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/cryptoishere/proxy-iroh/compare/v0.7.4...v0.7.5

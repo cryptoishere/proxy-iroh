@@ -15,6 +15,55 @@ Consequences for every HMAC mode below:
 
 ---
 
+## Transport security — mandatory post-quantum hybrid TLS
+
+All supported proxy-network components use a strict TLS transport
+security policy. This policy applies independently of the selected
+authentication mode (Modes 1–5).
+
+### Required TLS policy
+
+- **TLS version:** TLS 1.3 only.
+- **Required key exchange group:** `X25519MLKEM768`
+  (X25519 + ML-KEM-768 hybrid key exchange).
+- **Classical-only fallback:** prohibited.
+- **TLS 1.2:** disabled.
+- **Negotiation failure:** fail closed; do not retry using a
+  classical-only key exchange or an older TLS version.
+
+The policy applies across the supported client, server, and relay
+communication paths. It is not sufficient to enable hybrid key
+exchange only on the public HTTPS listener: every TLS endpoint and
+connection path in the proxy network must enforce the same policy.
+
+### Compatibility
+
+A peer that supports TLS 1.3 but does not support
+`X25519MLKEM768` cannot connect. A peer that only supports TLS 1.2
+or classical-only TLS 1.3 key exchange is also rejected.
+
+There is deliberately no compatibility downgrade. Update clients,
+servers, relays, and their TLS libraries before deploying this
+release across the network.
+
+### Relationship to authentication modes
+
+The TLS policy is separate from the HMAC authentication described
+in Modes 3–5:
+
+- TLS 1.3 hybrid key exchange establishes transport session keys.
+- HMAC authentication verifies the configured SYSTEM or CLIENT
+  identity during the application-level tunnel handshake.
+- ChaCha20-Poly1305 protects tunnel frames after the tunnel
+  handshake.
+
+Enabling a particular authentication mode does not weaken or
+override the mandatory TLS policy. Conversely, successful HMAC
+authentication does not prove that a connection used the required
+hybrid key exchange; that must be enforced by the transport layer.
+
+---
+
 ## Startup validation
 
 The server refuses to start with combinations that cannot work end-to-end:

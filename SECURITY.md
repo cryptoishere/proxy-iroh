@@ -23,6 +23,59 @@ is external evidence, not cryptography.
    TLS-protected and cert-pinned through the tunnel; the server's reward is
    conditional on the hub receiving it.
 
+## Transport security — strict post-quantum hybrid TLS
+
+The proxy network requires TLS 1.3 with post-quantum hybrid key
+exchange. The required group is `X25519MLKEM768`, combining
+classical X25519 elliptic-curve key exchange with ML-KEM-768
+post-quantum key establishment.
+
+This policy applies across the supported client, server, and relay
+communication paths. It is not limited to the public-facing HTTPS
+endpoint.
+
+### Mandatory negotiation policy
+
+| Property | Requirement |
+|---|---|
+| TLS version | TLS 1.3 only |
+| Key exchange | `X25519MLKEM768` required |
+| Classical-only key exchange | rejected |
+| TLS 1.2 | rejected |
+| Unsupported peer | connection fails |
+| Downgrade fallback | prohibited |
+
+A connection must not silently fall back to classical-only key
+exchange or TLS 1.2 when hybrid negotiation is unavailable.
+Failure to negotiate the required parameters is a connection
+failure.
+
+### Security properties and boundaries
+
+- **Hybrid key establishment:** combines X25519 and ML-KEM-768
+  in the TLS key exchange.
+- **Classical compatibility fallback:** intentionally unavailable.
+- **Authentication:** the existing HMAC and certificate-pinning
+  mechanisms remain separate from key exchange.
+- **Application data protection:** existing TLS or
+  ChaCha20-Poly1305 protection remains responsible for
+  confidentiality and integrity after key establishment.
+
+The HMAC modes do not themselves provide post-quantum key exchange.
+Likewise, using ChaCha20-Poly1305 for tunnel frames does not by
+itself make the tunnel post-quantum secure. The key-establishment
+path must use the required hybrid exchange.
+
+### Operational consequence
+
+All participating clients, servers, and relays must support the
+required TLS 1.3 hybrid group. Older peers and peers without
+`X25519MLKEM768` support are incompatible by design.
+
+This is a strict security requirement, not a preference order.
+There is no classical-only fallback and no TLS 1.2 compatibility
+path.
+
 ### Consequence: the attestation is itself a tunnel
 
 A client that has just finished a data session `S_data` must POST its
